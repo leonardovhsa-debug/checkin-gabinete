@@ -1,0 +1,423 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Check-in Gabinete</title>
+<style>
+  * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+  body { margin: 0; background: #f4f6f8; color: #17202a; }
+  .topo { background: #123a6d; color: #fff; padding: 22px 18px; text-align: center; }
+  .topo h1 { margin: 0; font-size: 24px; letter-spacing: .5px; }
+  .topo p { margin: 4px 0 0; opacity: .85; font-size: 14px; }
+  .cartao { max-width: 560px; margin: 18px auto; background: #fff; border-radius: 14px;
+    padding: 20px; box-shadow: 0 2px 10px rgba(0,0,0,.08); }
+  label { display: block; font-size: 13px; font-weight: 600; margin: 14px 0 5px; }
+  input, select, textarea { width: 100%; padding: 12px; font-size: 16px;
+    border: 1px solid #c9d2dc; border-radius: 9px; background: #fff; }
+  button { width: 100%; padding: 14px; margin-top: 18px; font-size: 16px; font-weight: 700;
+    color: #fff; background: #1a7f4b; border: 0; border-radius: 10px; cursor: pointer; }
+  button.secundario { background: #123a6d; }
+  button:disabled { opacity: .55; }
+  .msg { margin-top: 14px; padding: 12px; border-radius: 9px; font-size: 15px; display: none; }
+  .ok { background: #e3f4ea; color: #145c36; display: block; }
+  .erro { background: #fde8e8; color: #8c1d1d; display: block; }
+  .linha { display: flex; gap: 10px; } .linha > div { flex: 1; }
+  .item { border: 1px solid #e1e7ee; border-radius: 10px; padding: 12px; margin-top: 10px; }
+  .item b { font-size: 16px; } .item small { color: #5a6b7a; display: block; margin-top: 2px; }
+  .item button { margin-top: 10px; padding: 10px; font-size: 14px; }
+  .resumo { display: flex; gap: 10px; text-align: center; }
+  .resumo div { flex: 1; background: #eef3f9; border-radius: 10px; padding: 12px; }
+  .resumo b { font-size: 24px; display: block; color: #123a6d; }
+  h2 { font-size: 17px; margin: 22px 0 4px; }
+</style>
+</head>
+<body>
+<div class="topo">
+  <img src="https://thumb.wikimedia.org/wikipedia/commons/thumb/b/bf/Coat_of_arms_of_Brazil.svg/250px-Coat_of_arms_of_Brazil.svg.png" alt="Brasão da República" style="width:64px;height:auto">
+  <h1>CHECK-IN GABINETE</h1>
+  <p>Gabinete do Deputado Sanderson – PL/RS</p>
+  <p>Cada visita, uma conexão</p>
+</div>
+
+<div id="modoVisitante">
+<div class="cartao" id="telaVisitante">
+  <label>Seu CPF</label>
+  <input id="cpf" inputmode="numeric" placeholder="000.000.000-00" maxlength="14">
+  <p style="font-size:12px;color:#5a6b7a;margin:8px 0 0">Seus dados são usados só para o registro de visitas do gabinete.</p>
+  <button class="secundario" id="btnBuscar" onclick="buscar()">Continuar</button>
+  <div id="reconhecido" style="display:none">
+    <div class="item"><b id="recNome"></b><small id="recDados"></small></div>
+    <label>A visita foi previamente agendada?</label>
+    <select id="agendadaRec"><option>Sim</option><option>Não</option></select>
+    <label style="display:flex;gap:8px;align-items:center;font-weight:600"><input type="checkbox" id="declaracaoRec" style="width:auto"> Vou precisar de declaração de comparecimento</label>
+    <button id="btnConfirmarRec" onclick="confirmar()">Confirmar check-in</button>
+    <button class="secundario" onclick="atualizarDados()">Atualizar meus dados</button>
+  </div>
+  <div id="formulario" style="display:none">
+    <label>Nome completo</label><input id="nome">
+    <div class="linha">
+      <div><label>Cargo ou função</label><input id="cargo"></div>
+      <div><label>Partido político</label><select id="partido"><option value="">Selecione</option><option value="Sem filiação">Sem filiação</option><option value="AGIR">AGIR</option><option value="Avante">Avante</option><option value="Cidadania">Cidadania</option><option value="DC">DC</option><option value="MDB">MDB</option><option value="MOBILIZA">MOBILIZA</option><option value="NOVO">NOVO</option><option value="PCdoB">PCdoB</option><option value="PCB">PCB</option><option value="PCO">PCO</option><option value="PDT">PDT</option><option value="PL">PL</option><option value="PMB">PMB</option><option value="Podemos">Podemos</option><option value="PP">PP</option><option value="PRD">PRD</option><option value="PSB">PSB</option><option value="PSD">PSD</option><option value="PSDB">PSDB</option><option value="PSOL">PSOL</option><option value="PSTU">PSTU</option><option value="PT">PT</option><option value="PV">PV</option><option value="Rede">Rede</option><option value="Republicanos">Republicanos</option><option value="Solidariedade">Solidariedade</option><option value="União Brasil">União Brasil</option><option value="UP">UP</option><option value="Outro">Outro</option></select></div>
+    </div>
+    <label>Órgão ou instituição</label><input id="orgao">
+    <label>Município/UF</label><input id="municipio" placeholder="Cidade/UF ou Brasília/DF">
+    <div class="linha">
+      <div><label>Instagram</label><input id="instagram" placeholder="@seuinstagram"></div>
+      <div><label>Telefone (DDD + número)</label><input id="telefone" inputmode="tel"></div>
+    </div>
+    <label>A visita foi previamente agendada?</label>
+    <select id="agendada"><option>Sim</option><option>Não</option></select>
+    <label style="display:flex;gap:8px;align-items:center;font-weight:600"><input type="checkbox" id="declaracao" style="width:auto"> Vou precisar de declaração de comparecimento</label>
+    <button id="btnCheckin" onclick="confirmar()">Confirmar check-in</button>
+  </div>
+  <div id="sucesso" style="display:none;text-align:center;padding:18px 6px">
+    <div style="font-size:44px;color:#1a7f4b">✓</div>
+    <h2 id="sucessoTitulo" style="margin:8px 0 4px"></h2>
+    <p id="sucessoTexto" style="color:#5a6b7a;margin:0"></p>
+  </div>
+  <div class="msg" id="msgVisitante"></div>
+</div>
+</div>
+<div id="modoPainel" style="display:none">
+<div class="cartao">
+  <div id="loginPainel">
+    <label>E-mail autorizado</label><input id="emailPainel" type="email">
+    <label>PIN do painel</label><input id="pinPainel" inputmode="numeric" type="password">
+    <button class="secundario" onclick="entrarPainel()">Entrar no painel</button>
+  </div>
+  <div class="resumo">
+    <div><b id="totalPessoas">-</b>Pessoas</div>
+    <div><b id="totalVisitas">-</b>Visitas</div>
+    <div><b id="totalHoje">-</b>Hoje</div>
+  </div>
+  <h2>Visitas de hoje</h2>
+  <div id="visitasHoje"></div>
+  <h2>Buscar pessoa</h2>
+  <input id="termo" placeholder="Nome, CPF, município/UF, partido ou órgão">
+  <button class="secundario" onclick="buscarPessoas()">Buscar</button>
+  <div id="resultados"></div>
+  <div id="detalhe"></div>
+
+  <h2>Equipe do painel</h2>
+  <div id="equipeLista"></div>
+  <div class="item">
+    <b>Cadastrar assessor</b>
+    <label>Nome completo</label><input id="eqNome">
+    <label>E-mail</label><input id="eqEmail" type="email">
+    <label>Cargo</label><input id="eqCargo" placeholder="Assessor Parlamentar">
+    <label>Nome de assinatura (opcional)</label><input id="eqAssinatura">
+    <button class="secundario" onclick="cadastrarAssessor()">Cadastrar e validar login</button>
+    <small>O PIN é gerado e o login é testado antes de você avisar a pessoa.</small>
+  </div>
+  <h2>Relatório do mês</h2>
+  <button class="secundario" onclick="carregarRelatorio()">Ver relatório</button>
+  <div id="relatorio"></div>
+  <div class="msg" id="msgPainel"></div>
+</div>
+</div>
+
+
+<script>
+// Ponte para rodar fora do Google: imita google.script.run chamando a API (doPost).
+// Trocar API_URL pela URL /exec da nova implantacao quando ela existir.
+var API_URL = 'https://script.google.com/macros/s/AKfycbxlM59m9FaNAySXTFogvw_17_4hOnoAQ1GiqsgTLXDWyrtdVIew0Ox1lINFNw1M7KwGkg/exec';
+(function () {
+  var modo = new URLSearchParams(location.search).get('modo');
+  if (modo === 'painel') {
+    document.getElementById('modoVisitante').style.display = 'none';
+    document.getElementById('modoPainel').style.display = 'block';
+    document.title = 'Check-in Gabinete | Painel';
+  }
+  function runner(onOk, onErr) {
+    return new Proxy({}, {
+      get: function (_, prop) {
+        if (prop === 'withSuccessHandler') return function (fn) { return runner(fn, onErr); };
+        if (prop === 'withFailureHandler') return function (fn) { return runner(onOk, fn); };
+        return function () {
+          var args = Array.prototype.slice.call(arguments);
+          fetch(API_URL, {
+            method: 'POST',
+            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+            body: JSON.stringify({ acao: String(prop), args: args })
+          }).then(function (r) { return r.json(); })
+            .then(function (r) {
+              if (r && r.ok) { if (onOk) onOk(r.resultado); }
+              else if (onErr) onErr(new Error((r && r.erro) || 'Erro inesperado.'));
+            })
+            .catch(function (e) { if (onErr) onErr(new Error('Sem conexao com o sistema. Tente de novo.')); });
+        };
+      }
+    });
+  }
+  window.google = { script: { get run() { return runner(null, null); } } };
+})();
+</script>
+<script>
+function mostrar(id, texto, tipo) {
+  var el = document.getElementById(id);
+  el.textContent = texto; el.className = 'msg ' + tipo;
+}
+function valor(id) { return document.getElementById(id).value.trim(); }
+
+function buscar() {
+  var btn = document.getElementById('btnBuscar'); btn.disabled = true;
+  google.script.run
+    .withSuccessHandler(function (r) {
+      btn.disabled = false;
+      if (r.encontrado) {
+        document.getElementById('nome').value = r.nome || '';
+        document.getElementById('cargo').value = r.cargo || '';
+        document.getElementById('orgao').value = r.orgao || '';
+        document.getElementById('partido').value = r.partido || '';
+        document.getElementById('municipio').value = r.municipio || '';
+        if (r.jaHoje) {
+          mostrar('msgVisitante', 'Seu check-in de hoje já está registrado, ' +
+            (r.nome || '').split(' ')[0] + '. Seja bem-vindo(a) ao gabinete!', 'ok');
+          return;
+        }
+        document.getElementById('recNome').textContent = 'Olá, ' + (r.nome || '');
+        document.getElementById('recDados').textContent =
+          [r.cargo, r.orgao, r.partido, r.municipio,
+           r.telefoneSalvo ? 'Telefone ' + r.telefoneSalvo : '',
+           r.instagramSalvo ? 'Instagram ' + r.instagramSalvo : '']
+            .filter(Boolean).join(' · ');
+        if (r.telefoneSalvo) document.getElementById('telefone').placeholder =
+          'Já salvo (' + r.telefoneSalvo + '), deixe em branco para manter';
+        if (r.instagramSalvo) document.getElementById('instagram').placeholder =
+          'Já salvo (' + r.instagramSalvo + '), deixe em branco para manter';
+        document.getElementById('reconhecido').style.display = 'block';
+        mostrar('msgVisitante', 'Que bom te ver de novo! É só confirmar o check-in.', 'ok');
+      } else {
+        document.getElementById('formulario').style.display = 'block';
+        mostrar('msgVisitante', 'Primeira visita? Preencha seus dados para concluir o check-in.', 'ok');
+      }
+    })
+    .withFailureHandler(function (e) {
+      btn.disabled = false; mostrar('msgVisitante', e.message, 'erro');
+    })
+    .buscarVisitantePorCpf(valor('cpf'));
+}
+
+function atualizarDados() {
+  document.getElementById('reconhecido').style.display = 'none';
+  document.getElementById('formulario').style.display = 'block';
+}
+
+function confirmar() {
+  var btn = document.getElementById('btnCheckin'); btn.disabled = true;
+  var btnRec = document.getElementById('btnConfirmarRec'); if (btnRec) btnRec.disabled = true;
+  var rec = document.getElementById('reconhecido').style.display === 'block';
+  var agendada = rec ? valor('agendadaRec') : valor('agendada');
+  var declaracao = document.getElementById(rec ? 'declaracaoRec' : 'declaracao').checked;
+  google.script.run
+    .withSuccessHandler(function (r) {
+      var primeiroNome = (r.nome || '').split(' ')[0];
+      var hora = new Date().toLocaleTimeString('pt-BR', {hour:'2-digit', minute:'2-digit'});
+      document.getElementById('sucessoTitulo').textContent = r.jaRegistradoHoje
+        ? 'Você já fez check-in hoje, ' + primeiroNome
+        : 'Pronto, ' + primeiroNome + '!';
+      document.getElementById('sucessoTexto').textContent = r.jaRegistradoHoje
+        ? 'Seu registro de hoje já está feito. Pode aguardar que já te chamam.'
+        : 'Seu check-in foi feito às ' + hora + '. Pode aguardar que já te chamam. Seja bem-vindo(a) ao gabinete!';
+      document.getElementById('sucesso').style.display = 'block';
+      document.getElementById('msgVisitante').style.display = 'none';
+      document.getElementById('formulario').style.display = 'none';
+      document.getElementById('reconhecido').style.display = 'none';
+      document.getElementById('btnBuscar').style.display = 'none';
+    })
+    .withFailureHandler(function (e) {
+      btn.disabled = false; if (btnRec) btnRec.disabled = false;
+      mostrar('msgVisitante', e.message, 'erro');
+    })
+    .registrarCheckin({ cpf: valor('cpf'), nome: valor('nome'), cargo: valor('cargo'),
+      partido: valor('partido'), orgao: valor('orgao'), municipio: valor('municipio'),
+      instagram: valor('instagram'), telefone: valor('telefone'),
+      agendada: agendada, declaracao: declaracao });
+}
+
+var TOKEN = '';
+function entrarPainel() {
+  google.script.run.withSuccessHandler(function(r){ TOKEN=r.token; document.getElementById('loginPainel').style.display='none'; carregarPainel(); carregarEquipe(); }).withFailureHandler(function(e){ mostrar('msgPainel', e.message, 'erro'); }).painelLogin(valor('emailPainel'), valor('pinPainel'));
+}
+function carregarPainel() {
+  google.script.run
+    .withSuccessHandler(function (r) {
+      document.getElementById('totalPessoas').textContent = r.totalPessoas;
+      document.getElementById('totalVisitas').textContent = r.totalVisitas;
+      document.getElementById('totalHoje').textContent = r.visitasHoje.length;
+      document.getElementById('visitasHoje').innerHTML = r.visitasHoje.length
+        ? r.visitasHoje.map(function (v) {
+            return '<div class="item"><b>' + v.nome + '</b><small>' + v.hora +
+              (v.agendada ? ' · Agendada: ' + v.agendada : '') + (v.declaracao === 'Sim' ? ' · <b>Pediu declaração</b>' : '') + '</small>' +
+              '<button onclick="abrirPessoa(' + v.idPessoa + ')">Abrir cadastro</button></div>';
+          }).join('')
+        : '<p>Nenhuma visita registrada hoje ainda.</p>';
+    })
+    .withFailureHandler(function (e) { mostrar('msgPainel', e.message, 'erro'); })
+    .painelResumo(TOKEN);
+}
+
+function buscarPessoas() {
+  google.script.run
+    .withSuccessHandler(function (lista) {
+      document.getElementById('resultados').innerHTML = lista.length
+        ? lista.map(function (p) {
+            return '<div class="item"><b>' + p.nome + '</b><small>' +
+              [p.cargo, p.orgao, p.municipio].filter(Boolean).join(' · ') + '</small>' +
+              '<small>' + [p.instagram, p.telefone].filter(Boolean).join(' · ') + '</small>' +
+              '<button onclick="abrirPessoa(' + p.id + ')">Histórico e declaração</button></div>';
+          }).join('')
+        : '<p>Ninguém encontrado.</p>';
+    })
+    .withFailureHandler(function (e) { mostrar('msgPainel', e.message, 'erro'); })
+    .painelBuscar(valor('termo'), TOKEN);
+}
+
+function escHtml(x) {
+  return String(x || '').replace(/&/g, '&amp;').replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+
+function abrirPessoa(idPessoa) {
+  google.script.run
+    .withSuccessHandler(function (r) {
+      var p = r.pessoa;
+      var html = '<h2>Cadastro</h2><div class="item">' +
+        '<label>Nome completo</label><input id="cadNome" value="' + escHtml(p.nome) + '">' +
+        '<label>Cargo ou função</label><input id="cadCargo" value="' + escHtml(p.cargo) + '">' +
+        '<label>Órgão ou instituição</label><input id="cadOrgao" value="' + escHtml(p.orgao) + '">' +
+        '<label>Partido político</label><input id="cadPartido" value="' + escHtml(p.partido) + '">' +
+        '<label>Município/UF</label><input id="cadMunicipio" value="' + escHtml(p.municipio) + '">' +
+        '<label>Instagram</label><input id="cadInstagram" value="' + escHtml(p.instagram) + '">' +
+        '<label>Telefone</label><input id="cadTelefone" value="' + escHtml(p.telefone) + '">' +
+        '<button class="secundario" onclick="salvarPessoa(' + p.id + ')">Salvar cadastro</button></div>' +
+        '<h2>Histórico de visitas</h2>';
+      html += r.visitas.length ? r.visitas.map(function (v) {
+          var status = v.declaracao
+            ? '<small><b>Declaração nº ' + v.declaracao.numero + '/' + v.declaracao.ano +
+              ' já emitida.</b> <a href="' + v.declaracao.linkPdf +
+              '" target="_blank">Reimprimir PDF</a></small>'
+            : '<small>Declaração ainda não gerada para esta visita.</small>';
+          return '<div class="item"><b>' + v.data + '</b>' + status +
+            '<label>Pauta</label><input id="pauta' + v.idVisita + '" value="' + escHtml(v.pauta) + '">' +
+            '<label>Observações</label><textarea id="obs' + v.idVisita + '">' +
+            escHtml(v.observacoes) + '</textarea>' +
+            '<button class="secundario" onclick="salvarPauta(' + v.idVisita + ')">Salvar pauta</button>' +
+            '<label>Instituição destinatária da declaração</label>' +
+            '<input id="dest' + v.idVisita + '" value="' + escHtml(v.destinataria) + '">' +
+            '<label>Artigo</label><select id="art' + v.idVisita + '" onchange="conferirArtigo(' + v.idVisita + ')">' +
+            '<option value="o"' + (v.artigo === 'o' ? ' selected' : '') + '>o</option>' +
+            '<option value="a"' + (v.artigo === 'a' ? ' selected' : '') + '>a</option></select>' +
+            '<div class="item" style="background:#fff8e1;border-color:#e3c878">' +
+            '<small>Confira antes de emitir, artigo + cargo + nome:</small>' +
+            '<b id="conf' + v.idVisita + '">' + escHtml(v.artigo) + ' ' +
+            escHtml(p.cargo) + ' ' + escHtml(p.nome) + '</b></div>' +
+            '<button onclick="declaracao(' + v.idVisita + ')">' +
+            (v.declaracao ? 'Gerar outra declaração' : 'Gerar declaração') + '</button></div>';
+        }).join('') : '<p>Sem visitas registradas.</p>';
+      document.getElementById('detalhe').innerHTML = html;
+      document.getElementById('detalhe').scrollIntoView({ behavior: 'smooth' });
+    })
+    .withFailureHandler(function (e) { mostrar('msgPainel', e.message, 'erro'); })
+    .painelDetalhe(idPessoa, TOKEN);
+}
+
+function salvarPessoa(idPessoa) {
+  google.script.run
+    .withSuccessHandler(function () { mostrar('msgPainel', 'Cadastro salvo.', 'ok'); })
+    .withFailureHandler(function (e) { mostrar('msgPainel', e.message, 'erro'); })
+    .painelSalvarPessoa(idPessoa, { nome: valor('cadNome'), cargo: valor('cadCargo'),
+      orgao: valor('cadOrgao'), partido: valor('cadPartido'),
+      municipio: valor('cadMunicipio'), instagram: valor('cadInstagram'),
+      telefone: valor('cadTelefone') }, TOKEN);
+}
+
+function barras(titulo, lista) {
+  if (!lista.length) return '<h2>' + titulo + '</h2><p>Sem dados no mês.</p>';
+  var max = lista[0].total;
+  return '<h2>' + titulo + '</h2>' + lista.map(function (x) {
+    var pct = Math.round(x.total * 100 / max);
+    return '<div style="margin:8px 0"><small>' + escHtml(x.nome) + ': <b>' + x.total +
+      '</b></small><div style="background:#e1e7ee;border-radius:6px;height:16px">' +
+      '<div style="background:#123a6d;border-radius:6px;height:16px;width:' + pct +
+      '%"></div></div></div>';
+  }).join('');
+}
+
+function carregarRelatorio() {
+  google.script.run
+    .withSuccessHandler(function (r) {
+      document.getElementById('relatorio').innerHTML =
+        '<div class="item"><b>' + r.totalMes + ' visitas em ' + r.mes + '</b><small>' +
+        r.declaracoesPedidas + ' declarações pedidas no check-in · ' +
+        r.declaracoesEmitidas + ' emitidas</small></div>' +
+        barras('Por partido', r.porPartido) +
+        barras('Por município/UF', r.porMunicipio) +
+        barras('Agendada ou espontânea', r.porAgendada);
+    })
+    .withFailureHandler(function (e) { mostrar('msgPainel', e.message, 'erro'); })
+    .painelRelatorio(TOKEN);
+}
+
+function salvarPauta(idVisita) {
+  google.script.run
+    .withSuccessHandler(function () { mostrar('msgPainel', 'Pauta salva.', 'ok'); })
+    .withFailureHandler(function (e) { mostrar('msgPainel', e.message, 'erro'); })
+    .painelSalvarPauta(idVisita, valor('pauta' + idVisita), valor('obs' + idVisita), TOKEN);
+}
+
+function conferirArtigo(idVisita) {
+  var conf = document.getElementById('conf' + idVisita);
+  if (!conf) return;
+  var partes = conf.textContent.trim().split(/\s+/);
+  partes[0] = valor('art' + idVisita);
+  conf.textContent = partes.join(' ');
+}
+
+function declaracao(idVisita) {
+  mostrar('msgPainel', 'Gerando declaração...', 'ok');
+  google.script.run
+    .withSuccessHandler(function (r) {
+      document.getElementById('msgPainel').innerHTML =
+        'Declaração nº ' + r.numero + '/' + r.ano + ' gerada. ' +
+        '<a href="' + r.linkPdf + '" target="_blank">Abrir PDF para imprimir</a>';
+      document.getElementById('msgPainel').className = 'msg ok';
+    })
+    .withFailureHandler(function (e) { mostrar('msgPainel', e.message, 'erro'); })
+    .gerarDeclaracao(idVisita, valor('dest' + idVisita), valor('art' + idVisita), '', TOKEN);
+}
+
+
+
+function carregarEquipe() {
+  google.script.run
+    .withSuccessHandler(function (lista) {
+      document.getElementById('equipeLista').innerHTML = lista.length
+        ? lista.map(function (a) {
+            return '<div class="item"><b>' + escHtml(a.nome) + '</b><small>' +
+              escHtml(a.cargo) + ' · ' + escHtml(a.email) +
+              (a.temPin ? ' · PIN cadastrado' : ' · sem PIN') + '</small></div>';
+          }).join('')
+        : '<p>Nenhum assessor cadastrado.</p>';
+    })
+    .withFailureHandler(function () {
+      document.getElementById('equipeLista').innerHTML =
+        '<p><small>Cadastro de equipe disponível só para a administração do sistema.</small></p>';
+    })
+    .painelEquipe(TOKEN);
+}
+function cadastrarAssessor() {
+  google.script.run
+    .withSuccessHandler(function (r) {
+      mostrar('msgPainel', 'Cadastro feito e login validado. PIN de ' + r.nome + ': ' + r.pin +
+        '. Mensagem pronta para enviar: ' + r.mensagemPronta, 'ok');
+      carregarEquipe();
+    })
+    .withFailureHandler(function (e) { mostrar('msgPainel', e.message, 'erro'); })
+    .painelCadastrarAssessor({ nome: valor('eqNome'), email: valor('eqEmail'),
+      cargo: valor('eqCargo'), nomeAssinatura: valor('eqAssinatura') }, TOKEN);
+}
+</script>
+</body>
+</html>
