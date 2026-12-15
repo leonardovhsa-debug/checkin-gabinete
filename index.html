@@ -30,6 +30,13 @@
   .resumo div { flex: 1; background: #eef3f9; border-radius: 10px; padding: 12px; }
   .resumo b { font-size: 24px; display: block; color: #123a6d; }
   h2 { font-size: 17px; margin: 22px 0 4px; }
+  .historico-resumo { border: 1px solid #cfe0f2; background: #eef3f9; border-radius: 10px;
+    padding: 6px 14px; margin-top: 10px; }
+  .historico-resumo .visita-linha { display: flex; justify-content: space-between; gap: 10px;
+    padding: 9px 0; border-bottom: 1px solid #d7e3f0; font-size: 15px; }
+  .historico-resumo .visita-linha:last-child { border-bottom: 0; }
+  .historico-resumo .visita-linha b { color: #123a6d; white-space: nowrap; }
+  .historico-resumo .visita-linha small { color: #5a6b7a; text-align: right; }
 </style>
 </head>
 <body>
@@ -86,19 +93,28 @@
     <label>PIN do painel</label><input id="pinPainel" inputmode="numeric" type="password">
     <button class="secundario" onclick="entrarPainel()">Entrar no painel</button>
   </div>
+  <div id="painelConteudo" style="display:none">
+  <h2 id="olaAssessor"></h2>
+  <div id="avisoDeclaracao"></div>
   <div class="resumo">
     <div><b id="totalPessoas">-</b>Pessoas</div>
     <div><b id="totalVisitas">-</b>Visitas</div>
     <div><b id="totalHoje">-</b>Hoje</div>
   </div>
   <h2>Visitas de hoje</h2>
+  <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px">
+    <button class="secundario" onclick="filtrarHoje('todas')">Todas</button>
+    <button class="secundario" onclick="filtrarHoje('declaracao')">Pediu declaração</button>
+    <button class="secundario" onclick="filtrarHoje('agendada')">Agendadas</button>
+  </div>
   <div id="visitasHoje"></div>
   <h2>Buscar pessoa</h2>
-  <input id="termo" placeholder="Nome, CPF, município/UF, partido ou órgão">
+  <input id="termo" placeholder="Nome, CPF, município/UF, partido ou órgão" oninput="buscarDigitando()">
   <button class="secundario" onclick="buscarPessoas()">Buscar</button>
   <div id="resultados"></div>
   <div id="detalhe"></div>
 
+  <div id="secaoEquipe" style="display:none">
   <h2>Equipe do painel</h2>
   <div id="equipeLista"></div>
   <div class="item">
@@ -110,9 +126,11 @@
     <button class="secundario" onclick="cadastrarAssessor()">Cadastrar e validar login</button>
     <small>O PIN é gerado e o login é testado antes de você avisar a pessoa.</small>
   </div>
+  </div>
   <h2>Relatório do mês</h2>
   <button class="secundario" onclick="carregarRelatorio()">Ver relatório</button>
   <div id="relatorio"></div>
+  </div>
   <div class="msg" id="msgPainel"></div>
 </div>
 </div>
@@ -152,6 +170,12 @@ var API_URL = 'https://script.google.com/macros/s/AKfycbxlM59m9FaNAySXTFogvw_17_
   }
   window.google = { script: { get run() { return runner(null, null); } } };
 })();
+function mascaraCpf(el) { var v = el.value.replace(/\D/g,'').slice(0,11); el.value = v.replace(/(\d{3})(\d)/,'$1.$2').replace(/(\d{3})(\d)/,'$1.$2').replace(/(\d{3})(\d{1,2})$/,'$1-$2'); }
+function mascaraTelefone(el) { var v = el.value.replace(/\D/g,'').slice(0,11); el.value = v.length > 10 ? v.replace(/(\d{2})(\d{5})(\d{4})/,'($1) $2-$3') : v.replace(/(\d{2})(\d{4})(\d{0,4})/,'($1) $2-$3'); }
+document.addEventListener('input', function(e) {
+  if (e.target.id === 'cpf') mascaraCpf(e.target);
+  if (e.target.id === 'telefone' || e.target.id === 'cadTelefone') mascaraTelefone(e.target);
+});
 </script>
 <script>
 function mostrar(id, texto, tipo) {
@@ -238,7 +262,22 @@ function confirmar() {
 
 var TOKEN = '';
 function entrarPainel() {
-  google.script.run.withSuccessHandler(function(r){ TOKEN=r.token; document.getElementById('loginPainel').style.display='none'; carregarPainel(); carregarEquipe(); }).withFailureHandler(function(e){ mostrar('msgPainel', e.message, 'erro'); }).painelLogin(valor('emailPainel'), valor('pinPainel'));
+  google.script.run.withSuccessHandler(function(r){ TOKEN=r.token; document.getElementById('loginPainel').style.display='none'; document.getElementById('painelConteudo').style.display='block'; document.getElementById('olaAssessor').textContent = r.nome ? 'Olá, ' + r.nome : ''; carregarPainel(); carregarEquipe(); }).withFailureHandler(function(e){ mostrar('msgPainel', e.message, 'erro'); }).painelLogin(valor('emailPainel'), valor('pinPainel'));
+}
+var VISITAS_HOJE = [];
+function renderVisitasHoje(lista) {
+  document.getElementById('visitasHoje').innerHTML = lista.length
+    ? lista.map(function (v) {
+        return '<div class="item"><b>' + escHtml(v.nome) + '</b><small>' + escHtml(v.hora) +
+          (v.agendada ? ' · Agendada: ' + escHtml(v.agendada) : '') + (v.declaracao === 'Sim' ? ' · <b>Pediu declaração</b>' : '') + '</small>' +
+          '<button onclick="abrirPessoa(' + v.idPessoa + ')">Abrir cadastro</button></div>';
+      }).join('')
+    : '<p>Nenhuma visita nesse filtro.</p>';
+}
+function filtrarHoje(filtro) {
+  if (filtro === 'declaracao') renderVisitasHoje(VISITAS_HOJE.filter(function(v){ return v.declaracao === 'Sim'; }));
+  else if (filtro === 'agendada') renderVisitasHoje(VISITAS_HOJE.filter(function(v){ return v.agendada === 'Sim'; }));
+  else renderVisitasHoje(VISITAS_HOJE);
 }
 function carregarPainel() {
   google.script.run
@@ -246,26 +285,31 @@ function carregarPainel() {
       document.getElementById('totalPessoas').textContent = r.totalPessoas;
       document.getElementById('totalVisitas').textContent = r.totalVisitas;
       document.getElementById('totalHoje').textContent = r.visitasHoje.length;
-      document.getElementById('visitasHoje').innerHTML = r.visitasHoje.length
-        ? r.visitasHoje.map(function (v) {
-            return '<div class="item"><b>' + v.nome + '</b><small>' + v.hora +
-              (v.agendada ? ' · Agendada: ' + v.agendada : '') + (v.declaracao === 'Sim' ? ' · <b>Pediu declaração</b>' : '') + '</small>' +
-              '<button onclick="abrirPessoa(' + v.idPessoa + ')">Abrir cadastro</button></div>';
-          }).join('')
-        : '<p>Nenhuma visita registrada hoje ainda.</p>';
+      VISITAS_HOJE = r.visitasHoje;
+      var pediram = VISITAS_HOJE.filter(function(v){ return v.declaracao === 'Sim'; }).length;
+      document.getElementById('avisoDeclaracao').innerHTML = pediram
+        ? '<div class="item" style="background:#fff8e1;border-color:#e3c878"><b>' + pediram + ' pessoa(s) pediram declaração hoje.</b><small>Confira em Visitas de hoje, filtro Pediu declaração.</small></div>'
+        : '';
+      renderVisitasHoje(VISITAS_HOJE);
     })
     .withFailureHandler(function (e) { mostrar('msgPainel', e.message, 'erro'); })
     .painelResumo(TOKEN);
 }
 
+var timerBusca = null;
+function buscarDigitando() {
+  clearTimeout(timerBusca);
+  if (valor('termo').length < 3) return;
+  timerBusca = setTimeout(buscarPessoas, 500);
+}
 function buscarPessoas() {
   google.script.run
     .withSuccessHandler(function (lista) {
       document.getElementById('resultados').innerHTML = lista.length
         ? lista.map(function (p) {
-            return '<div class="item"><b>' + p.nome + '</b><small>' +
-              [p.cargo, p.orgao, p.municipio].filter(Boolean).join(' · ') + '</small>' +
-              '<small>' + [p.instagram, p.telefone].filter(Boolean).join(' · ') + '</small>' +
+            return '<div class="item"><b>' + escHtml(p.nome) + '</b><small>' +
+              escHtml([p.cargo, p.orgao, p.municipio].filter(Boolean).join(' · ')) + '</small>' +
+              '<small>' + escHtml([p.instagram, p.telefone].filter(Boolean).join(' · ')) + '</small>' +
               '<button onclick="abrirPessoa(' + p.id + ')">Histórico e declaração</button></div>';
           }).join('')
         : '<p>Ninguém encontrado.</p>';
@@ -283,7 +327,22 @@ function abrirPessoa(idPessoa) {
   google.script.run
     .withSuccessHandler(function (r) {
       var p = r.pessoa;
-      var html = '<h2>Cadastro</h2><div class="item">' +
+      // Resumo claro das visitas anteriores, logo ao abrir a pessoa:
+      // data e hora de cada vinda ao gabinete, da mais recente para a mais antiga.
+      var totalVisitas = r.visitas.length;
+      var html = '<h2>Visitas ao gabinete (' + totalVisitas + ')</h2>';
+      html += totalVisitas
+        ? '<div class="historico-resumo">' + r.visitas.map(function (v) {
+            var detalhes = [];
+            if (v.agendada) detalhes.push('Agendada: ' + v.agendada);
+            detalhes.push(v.declaracao && v.declaracao.numero
+              ? 'Declaração nº ' + v.declaracao.numero + '/' + v.declaracao.ano
+              : (v.declaracao && v.declaracao.preGerada ? 'Declaração pré-pronta' : 'Sem declaração'));
+            return '<div class="visita-linha"><b>' + escHtml(v.data) + '</b>' +
+              '<small>' + escHtml(detalhes.join(' · ')) + '</small></div>';
+          }).join('') + '</div>'
+        : '<p>Sem visitas registradas.</p>';
+      html += '<h2>Cadastro</h2><div class="item">' +
         '<label>Nome completo</label><input id="cadNome" value="' + escHtml(p.nome) + '">' +
         '<label>Cargo ou função</label><input id="cadCargo" value="' + escHtml(p.cargo) + '">' +
         '<label>Órgão ou instituição</label><input id="cadOrgao" value="' + escHtml(p.orgao) + '">' +
@@ -292,14 +351,14 @@ function abrirPessoa(idPessoa) {
         '<label>Instagram</label><input id="cadInstagram" value="' + escHtml(p.instagram) + '">' +
         '<label>Telefone</label><input id="cadTelefone" value="' + escHtml(p.telefone) + '">' +
         '<button class="secundario" onclick="salvarPessoa(' + p.id + ')">Salvar cadastro</button></div>' +
-        '<h2>Histórico de visitas</h2>';
+        '<h2>Detalhes por visita (pauta e declaração)</h2>';
       html += r.visitas.length ? r.visitas.map(function (v) {
           var status = v.declaracao
             ? '<small><b>Declaração nº ' + v.declaracao.numero + '/' + v.declaracao.ano +
               ' já emitida.</b> <a href="' + v.declaracao.linkPdf +
               '" target="_blank">Reimprimir PDF</a></small>'
             : '<small>Declaração ainda não gerada para esta visita.</small>';
-          return '<div class="item"><b>' + v.data + '</b>' + status +
+          return '<div class="item"><b>' + escHtml(v.data) + '</b>' + status +
             '<label>Pauta</label><input id="pauta' + v.idVisita + '" value="' + escHtml(v.pauta) + '">' +
             '<label>Observações</label><textarea id="obs' + v.idVisita + '">' +
             escHtml(v.observacoes) + '</textarea>' +
@@ -313,8 +372,8 @@ function abrirPessoa(idPessoa) {
             '<small>Confira antes de emitir, artigo + cargo + nome:</small>' +
             '<b id="conf' + v.idVisita + '">' + escHtml(v.artigo) + ' ' +
             escHtml(p.cargo) + ' ' + escHtml(p.nome) + '</b></div>' +
-            '<button onclick="declaracao(' + v.idVisita + ')">' +
-            (v.declaracao ? 'Gerar outra declaração' : 'Gerar declaração') + '</button></div>';
+            '<button id="btnDecl' + v.idVisita + '" onclick="declaracao(' + v.idVisita + ')">' +
+            (v.declaracao && v.declaracao.numero ? 'Gerar outra declaração' : (v.declaracao && v.declaracao.preGerada ? 'Emitir declaração pré-pronta' : 'Gerar declaração')) + '</button></div>';
         }).join('') : '<p>Sem visitas registradas.</p>';
       document.getElementById('detalhe').innerHTML = html;
       document.getElementById('detalhe').scrollIntoView({ behavior: 'smooth' });
@@ -349,7 +408,7 @@ function carregarRelatorio() {
   google.script.run
     .withSuccessHandler(function (r) {
       document.getElementById('relatorio').innerHTML =
-        '<div class="item"><b>' + r.totalMes + ' visitas em ' + r.mes + '</b><small>' +
+        '<div class="item"><b>' + r.totalMes + ' visitas em ' + escHtml(r.mes) + '</b><small>' +
         r.declaracoesPedidas + ' declarações pedidas no check-in · ' +
         r.declaracoesEmitidas + ' emitidas</small></div>' +
         barras('Por partido', r.porPartido) +
@@ -376,15 +435,17 @@ function conferirArtigo(idVisita) {
 }
 
 function declaracao(idVisita) {
+  var btn = document.getElementById('btnDecl' + idVisita);
+  if (btn) { if (btn.disabled) return; btn.disabled = true; btn.textContent = 'Gerando...'; }
   mostrar('msgPainel', 'Gerando declaração...', 'ok');
   google.script.run
     .withSuccessHandler(function (r) {
       document.getElementById('msgPainel').innerHTML =
         'Declaração nº ' + r.numero + '/' + r.ano + ' gerada. ' +
-        '<a href="' + r.linkPdf + '" target="_blank">Abrir PDF para imprimir</a>';
+        '<a href="' + escHtml(r.linkPdf) + '" target="_blank">Abrir PDF para imprimir</a>';
       document.getElementById('msgPainel').className = 'msg ok';
     })
-    .withFailureHandler(function (e) { mostrar('msgPainel', e.message, 'erro'); })
+    .withFailureHandler(function (e) { if (btn) { btn.disabled = false; btn.textContent = 'Gerar declaração'; } mostrar('msgPainel', e.message, 'erro'); })
     .gerarDeclaracao(idVisita, valor('dest' + idVisita), valor('art' + idVisita), '', TOKEN);
 }
 
@@ -393,6 +454,7 @@ function declaracao(idVisita) {
 function carregarEquipe() {
   google.script.run
     .withSuccessHandler(function (lista) {
+      document.getElementById('secaoEquipe').style.display = 'block';
       document.getElementById('equipeLista').innerHTML = lista.length
         ? lista.map(function (a) {
             return '<div class="item"><b>' + escHtml(a.nome) + '</b><small>' +
@@ -401,10 +463,7 @@ function carregarEquipe() {
           }).join('')
         : '<p>Nenhum assessor cadastrado.</p>';
     })
-    .withFailureHandler(function () {
-      document.getElementById('equipeLista').innerHTML =
-        '<p><small>Cadastro de equipe disponível só para a administração do sistema.</small></p>';
-    })
+    .withFailureHandler(function () { document.getElementById('secaoEquipe').style.display = 'none'; })
     .painelEquipe(TOKEN);
 }
 function cadastrarAssessor() {
