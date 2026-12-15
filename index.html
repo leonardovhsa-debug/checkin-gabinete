@@ -56,7 +56,7 @@
   <div id="reconhecido" style="display:none">
     <div class="item"><b id="recNome"></b><small id="recDados"></small></div>
     <label>A visita foi previamente agendada?</label>
-    <select id="agendadaRec"><option>Sim</option><option>Não</option></select>
+    <select id="agendadaRec"><option>Não</option><option>Sim</option></select>
     <label style="display:flex;gap:8px;align-items:center;font-weight:600"><input type="checkbox" id="declaracaoRec" style="width:auto"> Vou precisar de declaração de comparecimento</label>
     <button id="btnConfirmarRec" onclick="confirmar()">Confirmar check-in</button>
     <button class="secundario" onclick="atualizarDados()">Atualizar meus dados</button>
@@ -64,7 +64,7 @@
   <div id="formulario" style="display:none">
     <label>Nome completo</label><input id="nome">
     <div class="linha">
-      <div><label>Cargo ou função</label><input id="cargo"></div>
+      <div><label>Cargo ou função</label><select id="cargo" onchange="orgaoAutomatico()"><option value="">Selecione</option><option>Vereador</option><option>Vereadora</option><option>Prefeito</option><option>Prefeita</option><option>Vice-prefeito</option><option>Vice-prefeita</option><option>Secretário Municipal</option><option>Secretária Municipal</option><option>Assessor</option><option>Assessora</option><option>Diretor</option><option>Diretora</option><option>Presidente da Câmara</option><option>Servidor</option><option>Servidora</option><option>Outro</option></select></div>
       <div><label>Partido político</label><select id="partido"><option value="">Selecione</option><option value="Sem filiação">Sem filiação</option><option value="AGIR">AGIR</option><option value="Avante">Avante</option><option value="Cidadania">Cidadania</option><option value="DC">DC</option><option value="MDB">MDB</option><option value="MOBILIZA">MOBILIZA</option><option value="NOVO">NOVO</option><option value="PCdoB">PCdoB</option><option value="PCB">PCB</option><option value="PCO">PCO</option><option value="PDT">PDT</option><option value="PL">PL</option><option value="PMB">PMB</option><option value="Podemos">Podemos</option><option value="PP">PP</option><option value="PRD">PRD</option><option value="PSB">PSB</option><option value="PSD">PSD</option><option value="PSDB">PSDB</option><option value="PSOL">PSOL</option><option value="PSTU">PSTU</option><option value="PT">PT</option><option value="PV">PV</option><option value="Rede">Rede</option><option value="Republicanos">Republicanos</option><option value="Solidariedade">Solidariedade</option><option value="União Brasil">União Brasil</option><option value="UP">UP</option><option value="Outro">Outro</option></select></div>
     </div>
     <label>Órgão ou instituição</label><input id="orgao">
@@ -74,7 +74,7 @@
       <div><label>Telefone (DDD + número)</label><input id="telefone" inputmode="tel"></div>
     </div>
     <label>A visita foi previamente agendada?</label>
-    <select id="agendada"><option>Sim</option><option>Não</option></select>
+    <select id="agendada"><option>Não</option><option>Sim</option></select>
     <label style="display:flex;gap:8px;align-items:center;font-weight:600"><input type="checkbox" id="declaracao" style="width:auto"> Vou precisar de declaração de comparecimento</label>
     <button id="btnCheckin" onclick="confirmar()">Confirmar check-in</button>
   </div>
@@ -121,7 +121,7 @@
     <b>Cadastrar assessor</b>
     <label>Nome completo</label><input id="eqNome">
     <label>E-mail</label><input id="eqEmail" type="email">
-    <label>Cargo</label><input id="eqCargo" placeholder="Assessor Parlamentar">
+    <label>Cargo</label><select id="eqCargo"><option>Assessor Parlamentar</option><option>Assessora Parlamentar</option><option>Secretária Parlamentar</option><option>Secretário Parlamentar</option><option>Chefe de Gabinete</option><option>Assessora de Orçamento</option><option>Assessor de Orçamento</option></select>
     <label>Nome de assinatura (opcional)</label><input id="eqAssinatura">
     <button class="secundario" onclick="cadastrarAssessor()">Cadastrar e validar login</button>
     <small>O PIN é gerado e o login é testado antes de você avisar a pessoa.</small>
@@ -170,6 +170,13 @@ var API_URL = 'https://script.google.com/macros/s/AKfycbxlM59m9FaNAySXTFogvw_17_
   }
   window.google = { script: { get run() { return runner(null, null); } } };
 })();
+function orgaoAutomatico() {
+  var cargo = valor('cargo');
+  var orgao = document.getElementById('orgao');
+  if (!orgao || orgao.value) return;
+  if (/Vereador|Presidente da Câmara/.test(cargo)) orgao.value = 'Câmara Municipal';
+  else if (/Prefeito|Prefeita|Vice|Secretári/.test(cargo)) orgao.value = 'Prefeitura Municipal';
+}
 function mascaraCpf(el) { var v = el.value.replace(/\D/g,'').slice(0,11); el.value = v.replace(/(\d{3})(\d)/,'$1.$2').replace(/(\d{3})(\d)/,'$1.$2').replace(/(\d{3})(\d{1,2})$/,'$1-$2'); }
 function mascaraTelefone(el) { var v = el.value.replace(/\D/g,'').slice(0,11); el.value = v.length > 10 ? v.replace(/(\d{2})(\d{5})(\d{4})/,'($1) $2-$3') : v.replace(/(\d{2})(\d{4})(\d{0,4})/,'($1) $2-$3'); }
 document.addEventListener('input', function(e) {
@@ -237,13 +244,17 @@ function confirmar() {
   google.script.run
     .withSuccessHandler(function (r) {
       var primeiroNome = (r.nome || '').split(' ')[0];
+      var cargoVis = (valor('cargo') || '').toLowerCase();
+      var feminino = /a$/.test(cargoVis) || /secretária|vereadora|prefeita|assessora|diretora|servidora/.test(cargoVis);
+      var boasVindas = (feminino ? 'Bem-vinda' : 'Bem-vindo') +
+        (cargoVis && cargoVis !== 'outro' ? ', ' + cargoVis + ' ' + primeiroNome : ', ' + primeiroNome) + '!';
       var hora = new Date().toLocaleTimeString('pt-BR', {hour:'2-digit', minute:'2-digit'});
       document.getElementById('sucessoTitulo').textContent = r.jaRegistradoHoje
         ? 'Você já fez check-in hoje, ' + primeiroNome
-        : 'Pronto, ' + primeiroNome + '!';
+        : boasVindas;
       document.getElementById('sucessoTexto').textContent = r.jaRegistradoHoje
         ? 'Seu registro de hoje já está feito. Pode aguardar que já te chamam.'
-        : 'Seu check-in foi feito às ' + hora + '. Pode aguardar que já te chamam. Seja bem-vindo(a) ao gabinete!';
+        : 'Seu check-in foi feito às ' + hora + '. Pode aguardar que já te chamam.';
       document.getElementById('sucesso').style.display = 'block';
       document.getElementById('msgVisitante').style.display = 'none';
       document.getElementById('formulario').style.display = 'none';
@@ -359,7 +370,11 @@ function abrirPessoa(idPessoa) {
               '" target="_blank">Reimprimir PDF</a></small>'
             : '<small>Declaração ainda não gerada para esta visita.</small>';
           return '<div class="item"><b>' + escHtml(v.data) + '</b>' + status +
-            '<label>Pauta</label><input id="pauta' + v.idVisita + '" value="' + escHtml(v.pauta) + '">' +
+            '<label>Pauta</label><select onchange="document.getElementById(\'pauta' + v.idVisita + '\').value=this.value">' +
+            '<option value="">Pauta pronta (opcional)</option>' +
+            '<option>Demandas do município</option><option>Emenda parlamentar</option>' +
+            '<option>Agenda com o deputado</option><option>Entrega de ofício</option></select>' +
+            '<input id="pauta' + v.idVisita + '" value="' + escHtml(v.pauta) + '">' +
             '<label>Observações</label><textarea id="obs' + v.idVisita + '">' +
             escHtml(v.observacoes) + '</textarea>' +
             '<button class="secundario" onclick="salvarPauta(' + v.idVisita + ')">Salvar pauta</button>' +
